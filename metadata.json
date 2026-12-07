@@ -1,0 +1,6 @@
+{
+  "name": "Lunar Crew Safety",
+  "description": "A single-file HTML and CSS presentation deck covering lunar environment hazards, dust mitigation technologies, radiation sheltering, design constraints, and engineering skills.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

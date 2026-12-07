@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lunar Crew Safety — Solution Architecture Presentation</title>
+    <meta
+      name="description"
+      content="Solution architecture presentation covering lunar environment hazards, active dust mitigation, radiation storm sheltering, operating constraints, and layered barrier verification."
+    />
+    <meta property="og:title" content="Lunar Crew Safety — Solution Architecture Presentation" />
+    <meta
+      property="og:description"
+      content="Solution architecture presentation covering lunar environment hazards, active dust mitigation, radiation storm sheltering, operating constraints, and layered barrier verification."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-navy: #070b14;
+        --bg-navy-elevated: #0c1322;
+        --surface-card: #111827;
+        --surface-card-hover: #151f32;
+        --surface-subtle: #0f172a;
+        --border-hairline: #1e293b;
+        --border-active: #334155;
+        --text-primary: #f1f5f9;
+        --text-body: #cbd5e1;
+        --text-muted: #94a3b8;
+        --accent-cyan: #22d3ee;
+        --accent-cyan-soft: rgba(34, 211, 238, 0.12);
+        --accent-amber: #fbbf24;
+        --accent-amber-soft: rgba(251, 191, 36, 0.12);
+        --nav-height: 60px;
+        --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, system-ui, -apple-system, sans-serif;
+        --font-mono: "SF Mono", "Cascadia Code", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-snap-type: y mandatory;
+        scroll-behavior: smooth;
+        background-color: var(--bg-navy);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--bg-navy);
+        background-image:
+          radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.06) 0%, transparent 42%),
+          radial-gradient(circle at 84% 78%, rgba(251, 191, 36, 0.045) 0%, transparent 40%);
+        background-attachment: fixed;
+        color: var(--text-body);
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+
+      /* Fixed Top Navigation Bar */
+      .site-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+        height: var(--nav-height);
+        background-color: rgba(7, 11, 20, 0.88);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .nav-inner {
+        max-width: 1200px;
+        height: 100%;
+        margin: 0 auto;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .brand {
+        color: var(--text-primary);
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .nav-links::-webkit-scrollbar {
+        display: none;
+      }
+
+      .nav-links a {
+        color: var(--text-muted);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 6px 0;
+        border-bottom: 2px solid transparent;
+        transition: color 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .nav-links a:hover,
+      .nav-links a:focus-visible {
+        color: var(--accent-cyan);
+        border-bottom-color: var(--accent-cyan);
+      }
+
+      .nav-index {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--accent-amber);
+        margin-right: 4px;
+        font-size: 0.78rem;
+      }
+
+      .nav-cta {
+        color: var(--bg-navy);
+        background-color: var(--accent-cyan);
+        text-decoration: none;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 8px 16px;
+        border-radius: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .nav-cta:hover {
+        background-color: #67e8f9;
+        transform: translateY(-1px);
+      }
+
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--accent-cyan);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
+
+      /* Slide Deck Structure */
+      .slide {
+        min-height: 100vh;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: calc(var(--nav-height) + 32px) 24px 40px;
+        border-bottom: 1px solid rgba(30, 41, 59, 0.55);
+      }
+
+      .slide:last-of-type {
+        border-bottom: none;
+      }
+
+      .slide-container {
+        width: 100%;
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+
+      .slide-header {
+        margin-bottom: 28px;
+      }
+
+      .slide-kicker {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--accent-amber);
+        margin: 0 0 10px;
+      }
+
+      .slide-kicker-sep {
+        color: var(--border-active);
+      }
+
+      .slide-title {
+        margin: 0;
+        color: var(--text-primary);
+        font-size: clamp(1.65rem, 2.8vw, 2.35rem);
+        font-weight: 700;
+        line-height: 1.18;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+
+      .slide-title-accent {
+        color: var(--accent-cyan);
+      }
+
+      /* Slide 1: Hero Solution Overview */
+      .hero-slide {
+        background-image:
+          linear-gradient(to right, rgba(30, 41, 59, 0.16) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(30, 41, 59, 0.16) 1px, transparent 1px);
+        background-size: 64px 64px;
+      }
+
+      .hero-layout {
+        max-width: 920px;
+      }
+
+      .hero-headline {
+        margin: 0 0 24px;
+        color: var(--text-primary);
+        font-size: clamp(2.25rem, 4.5vw, 3.75rem);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+      }
+
+      .hero-headline span {
+        color: var(--accent-cyan);
+      }
+
+      .hero-body {
+        margin: 0 0 36px;
+        max-width: 65ch;
+        font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+        line-height: 1.65;
+        color: var(--text-body);
+      }
+
+      .hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        flex-wrap: wrap;
+      }
+
+      .hero-primary-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background-color: var(--accent-cyan);
+        color: var(--bg-navy);
+        text-decoration: none;
+        font-size: 0.95rem;
+        font-weight: 700;
+        padding: 12px 24px;
+        border-radius: 6px;
+        transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .hero-primary-link:hover {
+        background-color: #67e8f9;
+        transform: translateY(-1px);
+      }
+
+      .hero-meta {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      /* Grids */
+      .grid-2x2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .grid-tech {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+      }
+
+      .grid-tech-two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        align-items: start;
+      }
+
+      .grid-3x2 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      /* Cards */
+      .card {
+        background-color: var(--surface-card);
+        border: 1px solid var(--border-hairline);
+        border-radius: 10px;
+        padding: 24px;
+        transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .card:hover {
+        border-color: var(--border-active);
+        background-color: var(--surface-card-hover);
+      }
+
+      .card-number {
+        display: block;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--accent-amber);
+        margin-bottom: 10px;
+        letter-spacing: 0.04em;
+      }
+
+      .card-title {
+        margin: 0 0 10px;
+        color: var(--accent-cyan);
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+
+      .card-body {
+        margin: 0;
+        color: var(--text-body);
+        font-size: 0.96rem;
+        line-height: 1.6;
+      }
+
+      /* Native Expandable <details> & <summary> */
+      details.going-deeper {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      details.going-deeper summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--accent-amber);
+        font-size: 0.88rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        min-height: 40px;
+        user-select: none;
+        transition: color 0.16s ease;
+      }
+
+      details.going-deeper summary::-webkit-details-marker {
+        display: none;
+      }
+
+      details.going-deeper summary::after {
+        content: "+";
+        font-family: var(--font-mono);
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--accent-cyan);
+        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      details.going-deeper[open] summary::after {
+        content: "−";
+      }
+
+      details.going-deeper summary:hover {
+        color: #fde68a;
+      }
+
+      .deeper-content {
+        margin: 10px 0 0;
+        color: var(--text-body);
+        font-size: 0.9rem;
+        line-height: 1.65;
+        animation: revealText 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes revealText {
+        from {
+          opacity: 0;
+          transform: translateY(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* Slide 5: Design Constraints Stats Grid */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .stat-card {
+        background-color: var(--surface-card);
+        border: 1px solid var(--border-hairline);
+        border-radius: 10px;
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .stat-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(1.65rem, 2.5vw, 2.35rem);
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--accent-amber);
+        letter-spacing: -0.02em;
+      }
+
+      .stat-value.cyan {
+        color: var(--accent-cyan);
+      }
+
+      .stat-desc {
+        margin: 0;
+        color: var(--text-body);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      /* Slide 6: Layered Architecture & Verification */
+      .callout-box {
+        background-color: var(--surface-card);
+        border: 1px solid rgba(34, 211, 238, 0.35);
+        border-radius: 10px;
+        padding: 22px 26px;
+        margin-bottom: 22px;
+      }
+
+      .callout-heading {
+        margin: 0 0 8px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--accent-amber);
+        letter-spacing: 0.02em;
+      }
+
+      .callout-text {
+        margin: 0;
+        color: var(--text-primary);
+        font-size: 1rem;
+        line-height: 1.65;
+        max-width: 88ch;
+      }
+
+      .matrix-heading {
+        margin: 0 0 14px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--accent-cyan);
+      }
+
+      .solution-card {
+        background-color: var(--surface-card);
+        border: 1px solid var(--border-hairline);
+        border-radius: 10px;
+        padding: 18px 20px;
+      }
+
+      .solution-card-title {
+        margin: 0 0 6px;
+        color: var(--text-primary);
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+
+      .solution-card-title span {
+        color: var(--accent-amber);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.85rem;
+        margin-right: 6px;
+      }
+
+      .solution-card-body {
+        margin: 0;
+        color: var(--text-body);
+        font-size: 0.9rem;
+        line-height: 1.55;
+      }
+
+      /* Responsive Adjustments */
+      @media (max-width: 1024px) {
+        .grid-tech,
+        .grid-3x2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 760px) {
+        html {
+          scroll-snap-type: y proximity;
+        }
+
+        .nav-inner {
+          gap: 16px;
+          padding: 0 16px;
+        }
+
+        .nav-cta {
+          display: none;
+        }
+
+        .slide {
+          padding: calc(var(--nav-height) + 24px) 16px 32px;
+        }
+
+        .grid-2x2,
+        .grid-tech,
+        .grid-tech-two,
+        .grid-3x2,
+        .stats-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="nav-inner">
+        <a href="#slide-1" class="brand">Lunar Crew Safety</a>
+        <nav class="nav-links" aria-label="Slide navigation">
+          <a href="#slide-1"><span class="nav-index">01</span>Overview</a>
+          <a href="#slide-2"><span class="nav-index">02</span>Hazards</a>
+          <a href="#slide-3"><span class="nav-index">03</span>Dust Defense</a>
+          <a href="#slide-4"><span class="nav-index">04</span>Materials &amp; Shelter</a>
+          <a href="#slide-5"><span class="nav-index">05</span>Constraints</a>
+          <a href="#slide-6"><span class="nav-index">06</span>Architecture</a>
+        </nav>
+        <a href="#slide-6" class="nav-cta">View Solution</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- Slide 1: Solution Overview -->
+      <section id="slide-1" class="slide hero-slide" aria-labelledby="slide-1-heading">
+        <div class="slide-container">
+          <div class="hero-layout">
+            <p class="slide-kicker">
+              <span>Slide 01 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Solution Overview</span>
+            </p>
+            <h1 id="slide-1-heading" class="hero-headline">
+              Protecting crews in one of the most <span>demanding environments</span> ever explored
+            </h1>
+            <p class="hero-body">
+              Our integrated lunar safety architecture combines active dust mitigation, real-time surface sensing,
+              plume-safe landing separation, dust-tolerant materials, and rapid radiation storm sheltering to safeguard
+              crews across long-duration missions.
+            </p>
+            <div class="hero-actions">
+              <a href="#slide-2" class="hero-primary-link">Review Threat Profile</a>
+              <span class="hero-meta">6-Slide Architecture Brief · Layered Crew Protection</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 2: Lunar Environment — Key Hazards -->
+      <section id="slide-2" class="slide" aria-labelledby="slide-2-heading">
+        <div class="slide-container">
+          <header class="slide-header">
+            <p class="slide-kicker">
+              <span>Slide 02 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Threat Matrix</span>
+            </p>
+            <h2 id="slide-2-heading" class="slide-title">
+              Lunar Environment — <span class="slide-title-accent">Target Hazard Profile</span>
+            </h2>
+          </header>
+
+          <div class="grid-2x2">
+            <article class="card">
+              <span class="card-number">01</span>
+              <h3 class="card-title">Lunar dust</h3>
+              <p class="card-body">
+                Sharp, abrasive, and clingy; it coats suits, works into seals and mechanisms, obscures optics, and
+                degrades radiators and solar arrays.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-number">02</span>
+              <h3 class="card-title">Radiation</h3>
+              <p class="card-body">
+                With no atmosphere or global magnetic field, crews are exposed to galactic cosmic rays and solar
+                particle events.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-number">03</span>
+              <h3 class="card-title">Micrometeoroids</h3>
+              <p class="card-body">
+                Tiny, high-speed particles strike unprotected habitats and hardware.
+              </p>
+            </article>
+
+            <article class="card">
+              <span class="card-number">04</span>
+              <h3 class="card-title">Terrain and temperature</h3>
+              <p class="card-body">
+                Steep slopes, deep craters, long shadows, and extreme hot-cold swings complicate moonwalks.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 3: Active Dust Defense — Core Technologies (01–03) -->
+      <section id="slide-3" class="slide" aria-labelledby="slide-3-heading">
+        <div class="slide-container">
+          <header class="slide-header">
+            <p class="slide-kicker">
+              <span>Slide 03 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Active Mitigation &amp; Monitoring</span>
+            </p>
+            <h2 id="slide-3-heading" class="slide-title">
+              Active Dust Defense — <span class="slide-title-accent">Core Technologies (01–03)</span>
+            </h2>
+          </header>
+
+          <div class="grid-tech">
+            <article class="card">
+              <span class="card-number">01</span>
+              <h3 class="card-title">Electrodynamic Dust Shield</h3>
+              <p class="card-body">
+                Uses electric fields to lift dust off optical and radiator surfaces without wiping; proven on the Moon
+                in 2025.
+              </p>
+              <details class="going-deeper">
+                <summary>Technical evidence</summary>
+                <p class="deeper-content">
+                  Lunar dust is sharp, electrically charged, and sticky, so wiping it off scratches surfaces. NASA
+                  Kennedy’s Electrodynamic Dust Shield instead builds thin, transparent electrodes into a surface and
+                  sends changing voltages through them. The shifting electric field lifts dust particles and carries
+                  them away with no moving parts. EDS launched on Firefly’s Blue Ghost lander on January 15, 2025,
+                  landed March 2, and cleared regolith from glass and thermal radiator surfaces on the Moon: a
+                  prototype proven in its real environment.
+                </p>
+              </details>
+            </article>
+
+            <article class="card">
+              <span class="card-number">02</span>
+              <h3 class="card-title">LDES</h3>
+              <p class="card-body">
+                Monitors dust accumulation rates and thermal or solar performance degradation on surfaces (flying on
+                Griffin-1).
+              </p>
+              <details class="going-deeper">
+                <summary>Technical evidence</summary>
+                <p class="deeper-content">
+                  Before engineers can fight dust, they need to know how fast it piles up. LDES (Lunar Dust level
+                  sensor and Effects on Surfaces), built at NASA Johnson, measures how much dust settles on surfaces
+                  and how that layer changes the performance of radiators and solar arrays. It will ride on Astrolab’s
+                  FLIP rover aboard Astrobotic’s Griffin-1 mission, targeted for no earlier than November 2026.
+                  Researchers also found that settled dust forms loose, lacy “fairy castle” structures that trap heat
+                  and light differently than a smooth coating.
+                </p>
+              </details>
+            </article>
+
+            <article class="card">
+              <span class="card-number">03</span>
+              <h3 class="card-title">SCALPSS cameras</h3>
+              <p class="card-body">
+                Quantify landing plume regolith ejecta to define safe standoff distances for habitats and surface
+                hardware.
+              </p>
+              <details class="going-deeper">
+                <summary>Technical evidence</summary>
+                <p class="deeper-content">
+                  When a lander fires its engine near the surface, the exhaust plume blasts regolith outward at high
+                  speed, a hazard for any nearby habitat or hardware. NASA Langley’s SCALPSS 1.1 (Stereo Cameras for
+                  Lunar Plume-Surface Studies) used six cameras and stereo photogrammetry (measuring 3D shape from
+                  overlapping images) to record Blue Ghost’s descent. It captured more than 3,000 images at 8 frames
+                  per second starting about 28 m up and showed the plume began disturbing the surface at about 15 m.
+                  Follow-on tests in Langley’s 18-meter vacuum chamber, ongoing through 2026, help turn those images
+                  into prediction models.
+                </p>
+              </details>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 4: Materials & Radiation Defense — Core Systems (04–05) -->
+      <section id="slide-4" class="slide" aria-labelledby="slide-4-heading">
+        <div class="slide-container">
+          <header class="slide-header">
+            <p class="slide-kicker">
+              <span>Slide 04 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Materials &amp; Radiation Defense</span>
+            </p>
+            <h2 id="slide-4-heading" class="slide-title">
+              Materials &amp; Radiation Defense — <span class="slide-title-accent">Core Systems (04–05)</span>
+            </h2>
+          </header>
+
+          <div class="grid-tech-two">
+            <article class="card">
+              <span class="card-number">04</span>
+              <h3 class="card-title">DMEMS</h3>
+              <p class="card-body">
+                Selects low-adhesion, abrasion-resistant materials across spacesuits, visors, windows, and inflatable
+                habitats.
+              </p>
+              <details class="going-deeper">
+                <summary>Technical evidence</summary>
+                <p class="deeper-content">
+                  Every suit, visor, window, and seal will be scraped and coated by dust. NASA’s DMEMS (Dust Mitigation
+                  and Environmental Material Solutions) work tests hundreds of materials for how strongly dust sticks
+                  (adhesion), how quickly it wears them down (abrasion and erosion), and how well they shed static
+                  charge. Related results are already coming in: Aegis Aerospace’s Regolith Adherence Characterization
+                  experiment on Blue Ghost found that titanium samples collected the most dust and composite samples
+                  the least, and Artemis spacesuit fabrics have been tumble-tested with simulated regolith. Choosing
+                  the right material is one of the cheapest ways to reduce dust problems.
+                </p>
+              </details>
+            </article>
+
+            <article class="card">
+              <span class="card-number">05</span>
+              <h3 class="card-title">Storm sheltering</h3>
+              <p class="card-body">
+                Combines Artemis dose mapping, spacecraft orientation, and rapid-access storm shelters to limit
+                solar-event exposure.
+              </p>
+              <details class="going-deeper">
+                <summary>Technical evidence</summary>
+                <p class="deeper-content">
+                  Beyond Earth’s magnetic field, crews face galactic cosmic rays and sudden solar particle events. On
+                  Artemis I, sensors in two mannequins, Helga and Zohar, showed that dose varied up to four times
+                  depending on location inside Orion, and turning the spacecraft 90° cut dose in half. Orion’s shelter
+                  plan packs stowed supplies around the crew to keep a large storm’s dose to about 150 mSv. During
+                  Artemis II, NOAA forecasters issued more than 40 space-weather watches, warnings, and alerts, but no
+                  major storm hit, and preliminary crew doses were consistent with predictions.
+                </p>
+              </details>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 5: Design Constraints — By the Numbers -->
+      <section id="slide-5" class="slide" aria-labelledby="slide-5-heading">
+        <div class="slide-container">
+          <header class="slide-header">
+            <p class="slide-kicker">
+              <span>Slide 05 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Operating Envelope</span>
+            </p>
+            <h2 id="slide-5-heading" class="slide-title">
+              Design Constraints — <span class="slide-title-accent">By the Numbers</span>
+            </h2>
+          </header>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-value cyan">0</div>
+              <p class="stat-desc">Atmosphere or global magnetic field to block space radiation</p>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-value">2025</div>
+              <p class="stat-desc">Year NASA’s Electrodynamic Dust Shield cleared regolith on the Moon</p>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-value cyan">−203°C (−334°F)</div>
+              <p class="stat-desc">Low in permanently shadowed craters; sunlit areas exceed 54°C</p>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-value">~14.8 days</div>
+              <p class="stat-desc">Length of the lunar night that crews and hardware must endure</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 6: Layered Defense & Verification Plan -->
+      <section id="slide-6" class="slide" aria-labelledby="slide-6-heading">
+        <div class="slide-container">
+          <header class="slide-header">
+            <p class="slide-kicker">
+              <span>Slide 06 of 06</span>
+              <span class="slide-kicker-sep" aria-hidden="true">/</span>
+              <span>Solution Architecture</span>
+            </p>
+            <h2 id="slide-6-heading" class="slide-title">
+              Layered Defense &amp; <span class="slide-title-accent">Verification Plan</span>
+            </h2>
+          </header>
+
+          <aside class="callout-box" aria-label="System Strategy">
+            <h3 class="callout-heading">Integrated System Strategy</h3>
+            <p class="callout-text">
+              Astronaut safety works in layers: keep dust out with low-adhesion materials and active electrodynamic
+              cleaning, measure what gets through with surface sensors, place landing zones safely away from habitats,
+              and give crews a radiation storm shelter they can reach in minutes.
+            </p>
+          </aside>
+
+          <h3 class="matrix-heading">Barrier &amp; Validation Architecture</h3>
+          <div class="grid-3x2">
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>01</span>Low-adhesion materials &amp; seals</h4>
+              <p class="solution-card-body">
+                Pair composite outer layers with dust-tolerant suit fabrics and seals; verified through tumble abrasion
+                and regolith adhesion mass-gain testing.
+              </p>
+            </article>
+
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>02</span>Electrodynamic surface clearing</h4>
+              <p class="solution-card-body">
+                Integrate transparent electrode arrays onto visors, optics, and radiators; verified by voltage-driven
+                particle lift cycles on bench PCB prototypes.
+              </p>
+            </article>
+
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>03</span>Continuous dust telemetry</h4>
+              <p class="solution-card-body">
+                Deploy optical and thermal accumulation sensors across power arrays; verified via microcontroller data
+                logging under controlled dust fallout.
+              </p>
+            </article>
+
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>04</span>Plume-safe landing setbacks</h4>
+              <p class="solution-card-body">
+                Establish habitat standoff radii and blast berms from plume models; verified using dual-camera stereo
+                photogrammetry to track ejecta velocity.
+              </p>
+            </article>
+
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>05</span>Areal-density storm shelters</h4>
+              <p class="solution-card-body">
+                Surround crew shelter bays with water, polyethylene, and regolith mass; verified by shielding areal
+                density math targeting a 150 mSv storm cap.
+              </p>
+            </article>
+
+            <article class="solution-card">
+              <h4 class="solution-card-title"><span>06</span>Human-centered airlocks &amp; suit ports</h4>
+              <p class="solution-card-body">
+                Arrange dust-isolation airlocks and rapid-egress storm paths around crew mobility; verified via CAD
+                ergonomic clearances and timed ingress drills.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
+```
